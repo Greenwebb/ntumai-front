@@ -1,0 +1,397 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { useLicenseVerificationStore } from '@/stores/license-verification-store';
+import { useWishlistStore } from '@/stores/wishlist-store';
+import { useOrderCancellationStore } from '@/stores/order-cancellation-store';
+
+describe('P20 Features', () => {
+  describe('License Verification Store', () => {
+    beforeEach(() => {
+      useLicenseVerificationStore.setState({ documents: [], verificationStatus: 'not_started' });
+    });
+
+    it('should upload a document', async () => {
+      const store = useLicenseVerificationStore.getState();
+      
+      await store.uploadDocument({
+        type: 'drivers_license',
+        frontImageUri: 'file://front.jpg',
+        backImageUri: 'file://back.jpg',
+        documentNumber: 'DL123456',
+        expiryDate: new Date('2027-12-31'),
+      });
+
+      const { documents } = useLicenseVerificationStore.getState();
+      expect(documents).toHaveLength(1);
+      expect(documents[0].type).toBe('drivers_license');
+      expect(documents[0].status).toBe('pending');
+    });
+
+    it('should simulate document approval', async () => {
+      const store = useLicenseVerificationStore.getState();
+      
+      await store.uploadDocument({
+        type: 'national_id',
+        frontImageUri: 'file://id.jpg',
+        documentNumber: 'ID789',
+        expiryDate: new Date('2030-01-01'),
+      });
+
+      const docId = useLicenseVerificationStore.getState().documents[0].id;
+      await store.simulateReview(docId, true);
+
+      const { documents } = useLicenseVerificationStore.getState();
+      expect(documents[0].status).toBe('approved');
+    });
+
+    it('should simulate document rejection', async () => {
+      const store = useLicenseVerificationStore.getState();
+      
+      await store.uploadDocument({
+        type: 'vehicle_registration',
+        frontImageUri: 'file://reg.jpg',
+        documentNumber: 'REG456',
+        expiryDate: new Date('2026-06-30'),
+      });
+
+      const docId = useLicenseVerificationStore.getState().documents[0].id;
+      await store.simulateReview(docId, false, 'Image is blurry');
+
+      const { documents } = useLicenseVerificationStore.getState();
+      expect(documents[0].status).toBe('rejected');
+      expect(documents[0].rejectionReason).toBe('Image is blurry');
+    });
+
+    it('should delete a document', async () => {
+      const store = useLicenseVerificationStore.getState();
+      
+      await store.uploadDocument({
+        type: 'drivers_license',
+        frontImageUri: 'file://front.jpg',
+        documentNumber: 'DL999',
+        expiryDate: new Date('2028-12-31'),
+      });
+
+      const docId = useLicenseVerificationStore.getState().documents[0].id;
+      await store.deleteDocument(docId);
+
+      const { documents } = useLicenseVerificationStore.getState();
+      expect(documents).toHaveLength(0);
+    });
+
+    it('should calculate overall verification status', () => {
+      const store = useLicenseVerificationStore.getState();
+      
+      // Not started
+      expect(store.getOverallStatus()).toBe('not_started');
+
+      // Pending
+      useLicenseVerificationStore.setState({
+        documents: [
+          {
+            id: '1',
+            type: 'drivers_license',
+            frontImageUri: 'file://front.jpg',
+            documentNumber: 'DL123',
+            expiryDate: new Date(),
+            uploadedAt: new Date(),
+            status: 'pending',
+          },
+        ],
+      });
+      expect(store.getOverallStatus()).toBe('pending');
+
+      // Approved
+      useLicenseVerificationStore.setState({
+        documents: [
+          {
+            id: '1',
+            type: 'drivers_license',
+            frontImageUri: 'file://front.jpg',
+            documentNumber: 'DL123',
+            expiryDate: new Date(),
+            uploadedAt: new Date(),
+            status: 'approved',
+          },
+        ],
+      });
+      expect(store.getOverallStatus()).toBe('approved');
+
+      // Rejected
+      useLicenseVerificationStore.setState({
+        documents: [
+          {
+            id: '1',
+            type: 'drivers_license',
+            frontImageUri: 'file://front.jpg',
+            documentNumber: 'DL123',
+            expiryDate: new Date(),
+            uploadedAt: new Date(),
+            status: 'rejected',
+          },
+        ],
+      });
+      expect(store.getOverallStatus()).toBe('rejected');
+    });
+  });
+
+  describe('Wishlist Store', () => {
+    beforeEach(() => {
+      useWishlistStore.setState({ items: [] });
+    });
+
+    it('should add item to wishlist', async () => {
+      const store = useWishlistStore.getState();
+      
+      await store.addToWishlist({
+        productId: 'prod_1',
+        productName: 'Wireless Headphones',
+        productImage: 'https://example.com/headphones.jpg',
+        currentPrice: 120,
+        originalPrice: 150,
+        vendorId: 'vendor_1',
+        vendorName: 'Tech Store',
+      });
+
+      const { items } = useWishlistStore.getState();
+      expect(items).toHaveLength(1);
+      expect(items[0].productName).toBe('Wireless Headphones');
+    });
+
+    it('should remove item from wishlist', async () => {
+      const store = useWishlistStore.getState();
+      
+      await store.addToWishlist({
+        productId: 'prod_2',
+        productName: 'Smart Watch',
+        productImage: 'https://example.com/watch.jpg',
+        currentPrice: 200,
+        originalPrice: 250,
+        vendorId: 'vendor_2',
+        vendorName: 'Gadget Shop',
+      });
+
+      const itemId = useWishlistStore.getState().items[0].id;
+      await store.removeFromWishlist(itemId);
+
+      const { items } = useWishlistStore.getState();
+      expect(items).toHaveLength(0);
+    });
+
+    it('should toggle price alert', async () => {
+      const store = useWishlistStore.getState();
+      
+      await store.addToWishlist({
+        productId: 'prod_3',
+        productName: 'Laptop',
+        productImage: 'https://example.com/laptop.jpg',
+        currentPrice: 800,
+        originalPrice: 1000,
+        vendorId: 'vendor_3',
+        vendorName: 'Computer Store',
+      });
+
+      const itemId = useWishlistStore.getState().items[0].id;
+      await store.togglePriceAlert(itemId, true, 700);
+
+      const { items } = useWishlistStore.getState();
+      expect(items[0].priceAlertEnabled).toBe(true);
+      expect(items[0].priceAlertThreshold).toBe(700);
+    });
+
+    it('should update product price', async () => {
+      const store = useWishlistStore.getState();
+      
+      await store.addToWishlist({
+        productId: 'prod_4',
+        productName: 'Phone',
+        productImage: 'https://example.com/phone.jpg',
+        currentPrice: 500,
+        originalPrice: 600,
+        vendorId: 'vendor_4',
+        vendorName: 'Mobile Shop',
+      });
+
+      await store.updatePrice('prod_4', 450);
+
+      const { items } = useWishlistStore.getState();
+      expect(items[0].currentPrice).toBe(450);
+    });
+
+    it('should check for price drops', async () => {
+      const store = useWishlistStore.getState();
+      
+      await store.addToWishlist({
+        productId: 'prod_5',
+        productName: 'Tablet',
+        productImage: 'https://example.com/tablet.jpg',
+        currentPrice: 300,
+        originalPrice: 400,
+        vendorId: 'vendor_5',
+        vendorName: 'Electronics Store',
+      });
+
+      const itemId = useWishlistStore.getState().items[0].id;
+      await store.togglePriceAlert(itemId, true, 280);
+      await store.updatePrice('prod_5', 270);
+
+      const priceDrops = store.checkPriceDrops();
+      expect(priceDrops).toHaveLength(1);
+      expect(priceDrops[0].productName).toBe('Tablet');
+    });
+
+    it('should check if product is in wishlist', async () => {
+      const store = useWishlistStore.getState();
+      
+      await store.addToWishlist({
+        productId: 'prod_6',
+        productName: 'Camera',
+        productImage: 'https://example.com/camera.jpg',
+        currentPrice: 600,
+        originalPrice: 700,
+        vendorId: 'vendor_6',
+        vendorName: 'Photo Shop',
+      });
+
+      expect(store.isInWishlist('prod_6')).toBe(true);
+      expect(store.isInWishlist('prod_999')).toBe(false);
+    });
+  });
+
+  describe('Order Cancellation Store', () => {
+    beforeEach(() => {
+      useOrderCancellationStore.setState({ cancellationRequests: [] });
+    });
+
+    it('should get cancellation policy for pending order (within 5 min)', () => {
+      const store = useOrderCancellationStore.getState();
+      const orderTime = new Date(Date.now() - 3 * 60 * 1000); // 3 minutes ago
+      
+      const policy = store.getCancellationPolicy('pending', orderTime);
+      
+      expect(policy.canCancel).toBe(true);
+      expect(policy.cancellationFee).toBe(0);
+      expect(policy.refundPercentage).toBe(100);
+    });
+
+    it('should get cancellation policy for pending order (after 5 min)', () => {
+      const store = useOrderCancellationStore.getState();
+      const orderTime = new Date(Date.now() - 10 * 60 * 1000); // 10 minutes ago
+      
+      const policy = store.getCancellationPolicy('pending', orderTime);
+      
+      expect(policy.canCancel).toBe(true);
+      expect(policy.cancellationFee).toBe(5);
+      expect(policy.refundPercentage).toBe(95);
+    });
+
+    it('should get cancellation policy for confirmed order', () => {
+      const store = useOrderCancellationStore.getState();
+      const orderTime = new Date(Date.now() - 15 * 60 * 1000);
+      
+      const policy = store.getCancellationPolicy('confirmed', orderTime);
+      
+      expect(policy.canCancel).toBe(true);
+      expect(policy.cancellationFee).toBe(15);
+      expect(policy.refundPercentage).toBe(85);
+    });
+
+    it('should get cancellation policy for en_route order', () => {
+      const store = useOrderCancellationStore.getState();
+      const orderTime = new Date(Date.now() - 30 * 60 * 1000);
+      
+      const policy = store.getCancellationPolicy('en_route', orderTime);
+      
+      expect(policy.canCancel).toBe(true);
+      expect(policy.cancellationFee).toBe(30);
+      expect(policy.refundPercentage).toBe(70);
+    });
+
+    it('should not allow cancellation for delivered order', () => {
+      const store = useOrderCancellationStore.getState();
+      const orderTime = new Date(Date.now() - 60 * 60 * 1000);
+      
+      const policy = store.getCancellationPolicy('delivered', orderTime);
+      
+      expect(policy.canCancel).toBe(false);
+    });
+
+    it('should submit cancellation request', async () => {
+      const store = useOrderCancellationStore.getState();
+      const orderTime = new Date(Date.now() - 10 * 60 * 1000);
+      
+      await store.submitCancellation(
+        'order_123',
+        '#ORD-2024-123',
+        150,
+        'pending',
+        orderTime,
+        'Changed my mind',
+        'Found a better deal'
+      );
+
+      const { cancellationRequests } = useOrderCancellationStore.getState();
+      expect(cancellationRequests).toHaveLength(1);
+      expect(cancellationRequests[0].reason).toBe('Changed my mind');
+      expect(cancellationRequests[0].status).toBe('pending');
+    });
+
+    it('should process cancellation approval', async () => {
+      const store = useOrderCancellationStore.getState();
+      const orderTime = new Date(Date.now() - 10 * 60 * 1000);
+      
+      await store.submitCancellation(
+        'order_456',
+        '#ORD-2024-456',
+        200,
+        'confirmed',
+        orderTime,
+        'Too expensive'
+      );
+
+      const requestId = useOrderCancellationStore.getState().cancellationRequests[0].id;
+      await store.processCancellation(requestId, true);
+
+      const { cancellationRequests } = useOrderCancellationStore.getState();
+      expect(cancellationRequests[0].status).toBe('approved');
+    });
+
+    it('should process cancellation rejection', async () => {
+      const store = useOrderCancellationStore.getState();
+      const orderTime = new Date(Date.now() - 10 * 60 * 1000);
+      
+      await store.submitCancellation(
+        'order_789',
+        '#ORD-2024-789',
+        100,
+        'preparing',
+        orderTime,
+        'Taking too long'
+      );
+
+      const requestId = useOrderCancellationStore.getState().cancellationRequests[0].id;
+      await store.processCancellation(requestId, false, 'Order is almost ready');
+
+      const { cancellationRequests } = useOrderCancellationStore.getState();
+      expect(cancellationRequests[0].status).toBe('rejected');
+      expect(cancellationRequests[0].rejectionReason).toBe('Order is almost ready');
+    });
+
+    it('should calculate correct refund amounts', async () => {
+      const store = useOrderCancellationStore.getState();
+      const orderTime = new Date(Date.now() - 10 * 60 * 1000);
+      
+      await store.submitCancellation(
+        'order_999',
+        '#ORD-2024-999',
+        100,
+        'pending',
+        orderTime,
+        'Wrong order'
+      );
+
+      const { cancellationRequests } = useOrderCancellationStore.getState();
+      expect(cancellationRequests[0].cancellationFee).toBe(5);
+      expect(cancellationRequests[0].refundAmount).toBe(95); // 100 * 95%
+    });
+  });
+});

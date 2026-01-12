@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "291592130603",
+    "project_id": "greenwebb-531d2",
+    "storage_bucket": "greenwebb-531d2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:291592130603:android:0329633783685d84835a6e",
+        "android_client_info": {
+          "package_name": "com.ntumai.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC61ZdNJnvNCeZ3Yf7evjSaTHgicZWb_MY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:291592130603:android:4427644a0384438b835a6e",
+        "android_client_info": {
+          "package_name": "com.ntumai.delivery"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC61ZdNJnvNCeZ3Yf7evjSaTHgicZWb_MY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
